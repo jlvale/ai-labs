@@ -1,0 +1,46 @@
+# ~2 req/s against checkout-node with a mix of SKUs/quantities so traces show
+# 200s, 409 (out of stock) and the occasional 502 (injected DB error in Go).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: otlp-lab
+  labels:
+    app: loadgen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: loadgen
+  template:
+    metadata:
+      labels:
+        app: loadgen
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: curl
+          image: curlimages/curl:8.10.1
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -u
+              SKUS="sku-apple sku-banana sku-coffee sku-tea sku-unknown"
+              while true; do
+                for sku in $SKUS; do
+                  qty=$(( $(od -An -N1 -tu1 /dev/urandom) % 8 + 1 ))
+                  curl -s -o /dev/null -w "%{http_code} /checkout?sku=$sku&qty=$qty\n" \
+                    "http://checkout-node:3000/checkout?sku=$sku&qty=$qty"
+                  sleep 0.5
+                done
+              done
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

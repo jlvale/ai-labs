@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: otlp-lab
+resources:
+  - k8s/base.yaml
+  - k8s/inventory-go.yaml
+  - k8s/checkout-node.yaml
+  - k8s/loadgen.yaml
+configMapGenerator:
+  # Non-secret OTel settings shared by both apps. lab.env is written by `make deploy`
+  # (DD_SITE, DEPLOY_ENV, CLUSTER_NAME). The API key lives in the datadog-otlp Secret.
+  - name: otel-common
+    envs:
+      - lab.env
+    literals:
+      - DD_OTEL_SPAN_MAPPING={"span_name_as_resource_name":true}
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf
+  # App source shipped as ConfigMaps and built inside the pod (no Docker, no registry).
+  # The name hash suffix rolls the Deployments whenever the code or settings change.
+  - name: inventory-go-src
+    files:
+      - apps/inventory-go/main.go
+      - apps/inventory-go/go.mod
+  - name: checkout-node-src
+    files:
+      - apps/checkout-node/package.json
+      - apps/checkout-node/tracing.js
+      - apps/checkout-node/server.js
