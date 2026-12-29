@@ -1,0 +1,7 @@
+lab.env
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/*.tfstate*
+terraform/*.tfplan
+terraform/tfplan
+terraform/*.log
